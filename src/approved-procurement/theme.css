@@ -1,0 +1,77 @@
+/* The confirmed workbench uses the same neutral surfaces, fonts and controls as Admin. */
+:host {
+  display:block;
+  min-width:0;
+  background:transparent;
+  color:var(--navy);
+  font:inherit;
+  --ink:var(--navy);
+  --quiet:var(--muted);
+  --border:#d9d3cc;
+  --white:var(--surface);
+  --soft:#f8f5f1;
+  --accent:var(--primary);
+  --accent-dark:#242424;
+  --active:#b7470c;
+  --active-border:#e96d2d;
+}
+.app-shell { display:block; min-block-size:0; }
+.workspace-inner { max-inline-size:none; padding:0; }
+.procurement-toolbar {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px 14px;
+  margin-block-end:13px;
+  border-block-end:1px solid var(--border);
+}
+.procurement-toolbar > .button { margin-block-end:4px; }
+.views { border:0; margin:0; }
+.view.active { color:var(--active); border-color:var(--active-border); }
+.view span,.view.active span { background:#eeeae6; color:var(--muted); }
+.view.active span { background:#fbeae0; color:var(--active); }
+.button,.search-box,select,.reference input,.feedback-form textarea {
+  border-color:var(--border);
+  border-radius:var(--radius-sm);
+}
+.pill.blue { background:#eef5ff; color:#2053aa; }
+.pill.green { background:#f0faf3; color:#176a40; }
+.pill.amber { background:#fff8e5; color:#825118; }
+.pill.gray { background:#f2f3f5; color:#505a69; }
+.button { color:#303e52; box-shadow:var(--shadow); }
+.button:enabled:hover { color:var(--ink); border-color:#bfb5ab; background:#f8f6f3; }
+.button.primary { background:var(--primary); border-color:var(--primary); color:white; }
+.button.primary:enabled:hover { background:#46423f; border-color:#46423f; color:white; }
+.button.row-primary { background:var(--surface); border-color:var(--border); color:var(--navy); }
+:focus-visible { outline-color:#8a4b26; }
+.search-box:focus-within { outline-color:#eddacb; border-color:#b8947c; }
+.search-box input::placeholder { color:var(--muted); }
+.order-panel,.purchase-drafts,.work-queue,.batch-resume {
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.chip[aria-pressed=true] { border-color:#eed5c4; color:var(--active); background:var(--accent-soft); }
+th { background:var(--table-head); color:var(--muted); }
+td { color:#344254; }
+tbody tr[data-selected=true] { background:#fcfaf6; }
+.product-link,.order-id { color:var(--navy); }
+.product-link:hover,.text-button:hover,.sample-link:hover { color:var(--active); }
+.product-name-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+.product-name-line .pill { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
+.order-scope,.table-footer,.selection.active,.quick-area,.queue-panel,.batch-lines,.result-header { background:var(--soft); }
+.quick-batch,.purchase-result,.column-menu,.toast,.draft-line,.receiving-card { border-color:var(--border); }
+.quick-batch,.column-menu,.receiving-card { box-shadow:var(--shadow); }
+.layer { color:var(--navy); border-radius:var(--radius); }
+.layer::backdrop { background:#1d26364a; }
+.layer.drawer { inline-size:min(700px,100%); border-radius:0; }
+.layer-head,.layer-footer,.batch-action-footer { border-color:var(--border); }
+.detail-icon,.brand-mark { background:var(--accent-soft); color:var(--active); }
+.approved-tags .product-tags,.product-tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.product-tags .pill { white-space:normal; overflow-wrap:anywhere; }
+.approved-tags textarea { width:100%; border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 10px; }
+.approved-tags .inline-actions { justify-content:flex-end; margin-top:8px; }
+@media(max-width:620px) {
+  .table-scroll table { min-width:750px; }
+}
