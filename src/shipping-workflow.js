@@ -1,4 +1,4 @@
-import {unassigned} from './domain.js';
+import {purchaseState} from './domain.js';
 
 export function parcelAction(parcel) {
   switch (parcel.status) {
@@ -17,13 +17,12 @@ export function inboundAction(purchase, {query='',status=''}={}) {
   const exact=parcels.filter(parcel=>parcel.tracking.toLowerCase()===query.trim().toLowerCase());
 
   if (exact.length) return choose(exact);
-  const remaining=unassigned(purchase).length>0;
-  if (status==='待登记运单'&&remaining) return register;
+  if (!parcels.length) return register;
   const filtered=byStatus(status);
   if (filtered.length) return choose(filtered);
   const arrived=byStatus('待实收');
   if (arrived.length) return choose(arrived);
-  if (remaining) return register;
   const inTransit=byStatus('运输中');
+  if (!inTransit.length&&purchaseState(purchase)==='部分实收') return {...register,label:'追加来货运单'};
   return choose(inTransit.length?inTransit:parcels);
 }

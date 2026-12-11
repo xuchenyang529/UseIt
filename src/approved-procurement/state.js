@@ -133,6 +133,11 @@ export function mergeApprovedOrders(state, incoming, options) {
   }
 
   const unrelated = row=>!items.has(row.line)&&!resetLineIds.has(row.line);
+  const retainUnrelatedParcels = parcels=>parcels.flatMap(parcel=>{
+    if (!parcel.rows.length) return [parcel];
+    const rows=parcel.rows.filter(unrelated);
+    return rows.length?[{...parcel,rows}]:[];
+  });
   const oldPurchases=new Map(state.purchases.map(po=>[purchaseKey(po.supplier,po.external),po]));
   const oldIds=new Map(state.purchases.map(po=>[po.id,po]));
   const desiredKeys=new Set([...items.values()].flatMap(({product})=>
@@ -217,12 +222,14 @@ export function mergeApprovedOrders(state, incoming, options) {
   }
 
   const unaffected=state.purchases.filter(po=>!claimedPurchaseIds.has(po.id))
-    .map(po=>({...po,rows:po.rows.filter(unrelated),parcels:po.parcels.map(p=>({...p,rows:p.rows.filter(unrelated)})).filter(p=>p.rows.length)}))
+    .map(po=>({...po,rows:po.rows.filter(unrelated),parcels:retainUnrelatedParcels(po.parcels)}))
     .filter(po=>po.rows.length);
   const rebuilt=[...desired.values()].map(({header,previous,parcels})=>{
-    const combined=[...parcels.values(),...(previous?.parcels??[]).filter(p=>!parcels.has(parcelKey(p.carrier,p.tracking)))
-      .map(p=>({...p,rows:p.rows.filter(unrelated)})).filter(p=>p.rows.length)];
+    const combined=[...parcels.values(),...retainUnrelatedParcels(
+      (previous?.parcels??[]).filter(p=>!parcels.has(parcelKey(p.carrier,p.tracking)))
+    )];
     for (const parcel of combined) {
+      if (!parcel.rows.length) continue;
       if (parcel.rows.every(row=>row.good!==undefined)) parcel.status='已实收';
       else if (parcel.rows.some(row=>row.good!==undefined)||parcel.status==='已实收') parcel.status='待实收';
     }
@@ -238,6 +245,13 @@ export function mergeApprovedOrders(state, incoming, options) {
     return {...header,parcels:combined};
   });
   const result=[...rebuilt,...unaffected];
+  const resultById=new Map(result.map(po=>[po.id,po]));
+  for (const previous of state.purchases.filter(po=>po.parcels.some(parcel=>!parcel.rows.length))) {
+    const retained=resultById.get(previous.id);
+    if (previous.rows.some(row=>!resetLineIds.has(row.line)&&!retained?.rows.some(entry=>entry.line===row.line))) {
+      throw Error('该供应商订单已有来货运单，请先在收发货台核对包裹再变更采购明细。');
+    }
+  }
   const oldOrder=new Map(state.purchases.map((po,index)=>[po.id,index]));
   state.purchases=result.sort((a,b)=>(oldOrder.get(a.id)??-1)-(oldOrder.get(b.id)??-1));
 

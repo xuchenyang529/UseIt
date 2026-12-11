@@ -1,5 +1,5 @@
 import React, { useState,Fragment } from 'react';
-import { getParcels,lineState,nextStep,orderState,qty } from './domain.js';
+import { getParcels,lineState,nextStep,orderState,parcelRelatesToLines,qty } from './domain.js';
 import { Button,CellDate,Chip,Details,Field,FilterForm,Icon,LinkButton,Metrics,Muted,Panel,PanelTitle,Select,Table,match,money } from './ui.jsx';
 
 const empty={query:'',product:'',source:'',status:'',supplier:'',tracking:''};
@@ -12,7 +12,7 @@ export function Orders({state,go,open,notify,routeQuery,routeSource}) {
   const orderQueries=filters.query.split('、').map(query=>query.trim()).filter(Boolean);
   const filtered=state.orders.filter(o=>{
     const linked=state.purchases.filter(po=>po.rows.some(r=>o.items.some(i=>i.id===r.line)));
-    const waybills=parcels.filter(p=>p.rows.some(r=>o.items.some(i=>i.id===r.line))).map(p=>p.tracking);
+    const waybills=parcels.filter(p=>parcelRelatesToLines(p,o.items.map(i=>i.id))).map(p=>p.tracking);
     return (!orderQueries.length||orderQueries.some(query=>match(query,o.id,o.buyer,o.recipient,o.phone)))&&match(filters.product,o.items.map(i=>i.name))&&
       match(filters.source,o.source)&&(!filters.status||hasStatus(o,filters.status))&&
       (!filters.supplier.trim()||match(filters.supplier,linked.flatMap(po=>[po.external,po.supplier])))&&
@@ -22,7 +22,7 @@ export function Orders({state,go,open,notify,routeQuery,routeSource}) {
   const action=(order)=> {
     const [,page]=nextStep(state,order);
     if (page==='inbound') {
-      const pack=parcels.find(p=>p.status==='待实收'&&p.rows.some(r=>order.items.some(i=>i.id===r.line)));
+      const pack=parcels.find(p=>p.status==='待实收'&&parcelRelatesToLines(p,order.items.map(i=>i.id)));
       if(pack){open({kind:'parcel',id:pack.id});return;}
     }
     go(page,order.id);

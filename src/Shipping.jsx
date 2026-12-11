@@ -1,5 +1,5 @@
 import React, { Fragment, useEffect, useId, useRef, useState } from 'react';
-import {getLines,getParcels,orderState,purchaseState,qty,suppliers,unassigned} from './domain.js';
+import {getLines,getParcels,orderState,purchaseState,qty,suppliers} from './domain.js';
 import {inboundAction,parcelAction} from './shipping-workflow.js';
 import {Button,CellDate,Chip,Field,FilterForm,Icon,LinkButton,Metrics,Muted,Panel,Select,Table,Tabs,Tag,match} from './ui.jsx';
 
@@ -44,13 +44,13 @@ function InboundColumnVisibility({visible,onChange}) {
   </div>;
 }
 
-export function InboundParcels({parcels,open,showActions=true}) {
+export function InboundParcels({parcels,open}) {
   return parcels.map(parcel=>{
     const {label,...target}=parcelAction(parcel);
     return <div className="linked-line" key={parcel.id}>
       <LinkButton onClick={()=>open({kind:'parcel',id:parcel.id})}>{parcel.tracking}</LinkButton>
-      <span>{parcel.carrier} · {qty(parcel.rows)} 件</span><Chip>{parcel.status}</Chip><Muted>{parcel.at}</Muted>
-      {showActions&&<Button className="small auto" onClick={()=>open(target)}>{label}</Button>}
+      <span>{parcel.carrier} · {parcel.rows.length?qty(parcel.rows)+' 件':'件数待实收'}</span><Chip>{parcel.status}</Chip><Muted>{parcel.at}</Muted>
+      <Button className="small auto" onClick={()=>open(target)}>{label}</Button>
     </div>;
   });
 }
@@ -63,9 +63,8 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
   const columns=['供应商订单号','供应商','商品 / 关联订单','运单 / 包裹','收货状态','实收进度',...extraColumns.map(column=>column.label),'操作'];
   const parcels=getParcels(state);
   const lines=new Map(getLines(state).map(i=>[i.id,i]));
-  const statuses=['待登记运单','运输中','待实收','已实收','实收有差异'];
+  const statuses=['待登记运单','运输中','待实收','部分实收','已实收','实收有差异'];
   const statusMatch=(p,status)=>!status||
-    (status==='待登记运单'&&unassigned(p).length>0)||
     (['运输中','待实收'].includes(status)&&p.parcels.some(parcel=>parcel.status===status))||
     (status==='已实收'&&p.parcels.some(parcel=>parcel.status==='已实收'))||
     purchaseState(p)===status;
@@ -76,7 +75,7 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
   const set=(key,value)=>setDraft(prev=>({...prev,[key]:value}));
   return <>
     <Metrics items={[
-      {label:'待登记运单',value:state.purchases.filter(p=>unassigned(p).length).length,unit:'笔采购',icon:'clipboard',tone:'gray',action:()=>toggleFilter('待登记运单'),active:filter.status==='待登记运单'},
+      {label:'待登记运单',value:state.purchases.filter(p=>!p.parcels.length).length,unit:'笔采购',icon:'clipboard',tone:'gray',action:()=>toggleFilter('待登记运单'),active:filter.status==='待登记运单'},
       {label:'运输中',value:parcels.filter(p=>p.status==='运输中').length,unit:'包裹',icon:'truck',tone:'blue',action:()=>toggleFilter('运输中'),active:filter.status==='运输中'},
       {label:'待实收质检',value:parcels.filter(p=>p.status==='待实收').length,unit:'包裹',icon:'inbound',tone:'amber',action:()=>toggleFilter('待实收'),active:filter.status==='待实收'},
       {label:'已实收入库',value:parcels.filter(p=>p.status==='已实收').length,unit:'包裹',icon:'packed',tone:'green',action:()=>toggleFilter('已实收'),active:filter.status==='已实收'},
@@ -94,17 +93,16 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
           const openRow=expanded.includes(po.id), targets=[...new Set(po.rows.map(r=>lines.get(r.line)?.order.id))];
           const good=qty(po.parcels.filter(p=>p.status==='已实收').flatMap(p=>p.rows),'good');
           const {label,...target}=inboundAction(po,filter);
-          const missing=qty(unassigned(po));
           return <Fragment key={po.id}><tr className={openRow?'expanded-row':''}>
             <td><div className="order-id-cell"><button type="button" className="row-toggle" aria-expanded={openRow} aria-label={(openRow?'收起':'展开')+' '+po.external} onClick={()=>setExpanded(prev=>openRow?prev.filter(id=>id!==po.id):[...prev,po.id])}><Icon name={openRow?'down':'right'}/></button>
               <LinkButton onClick={()=>open({kind:'purchase',id:po.id})}>{po.external}</LinkButton></div></td>
             <td>{po.supplier}</td><td><strong>{po.rows.length} 款 · {qty(po.rows)} 件</strong><Muted>{targets.join('、')}</Muted></td>
             <td>{po.parcels.length===1?<><LinkButton onClick={()=>open({kind:'parcel',id:po.parcels[0].id})}>{po.parcels[0].tracking}</LinkButton><Muted>{po.parcels[0].carrier}</Muted></>:po.parcels.length?<>{po.parcels.length} 个包裹<Muted>展开查看运单</Muted></>:<span className="muted">待登记</span>}</td>
-            <td><Chip>{purchaseState(po)}</Chip>{missing>0&&po.parcels.length>0&&<Muted>另有 {missing} 件待登记运单</Muted>}</td>
+            <td><Chip>{purchaseState(po)}</Chip></td>
             <td><strong>{good} / {qty(po.rows)} 件</strong><Muted>合格入库</Muted></td>
             {extraColumns.map(column=><td key={column.key}>{column.cell(po)}</td>)}<td><Button className="small" onClick={()=>open(target)}>{label}</Button></td>
           </tr>{openRow&&<tr><td colSpan={columns.length} className="nested-cell"><div className="nested-content">
-            <div className="section-line"><strong>来货包裹</strong>{missing>0&&<Button className="small" onClick={()=>open({kind:'waybill',id:po.id})}>登记来货运单</Button>}</div>
+            <div className="section-line"><strong>来货包裹</strong><Button className="small" onClick={()=>open({kind:'waybill',id:po.id})}>{po.parcels.length?'追加来货运单':'登记来货运单'}</Button></div>
             {po.parcels.length?<InboundParcels parcels={po.parcels} open={open}/>:<p className="muted">暂无包裹，等待采购员登记。</p>}
           </div></td></tr>}</Fragment>;
         })}

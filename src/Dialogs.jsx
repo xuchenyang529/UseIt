@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { strToU8, zipSync } from 'fflate';
-import {carriers,getLines,getParcels,lineState,locations,orderState,purchaseState,qty,splitShipmentSampleNumber,suppliers,unassigned} from './domain.js';
+import {carriers,getLines,getParcels,lineState,locations,orderState,purchaseState,qty,splitShipmentSampleNumber,suppliers,unconfirmedParcelRows} from './domain.js';
 import {procProgress} from './Procurement.jsx';
 import {OrderDetail} from './Orders.jsx';
 import {InboundParcels} from './Shipping.jsx';
-import {inboundAction} from './shipping-workflow.js';
 import {Button,Chip,Details,Field,Icon,Info,LinkButton,Modal,Muted,Panel,PanelTitle,Select,Table,Tag} from './ui.jsx';
 
 const titles={
@@ -57,17 +56,30 @@ function PurchaseFields({allowed=suppliers,defaultSupplier,external=true}) {
     </>}
   </div>;
 }
-function WaybillFields() {
+function WaybillFields({prefix=''}) {
   return <div className="form-grid">
-    <Field label="快递公司"><Select name="carrier" required placeholder="选择快递公司" options={carriers} defaultValue=""/></Field>
-    <Field label="快递单号"><input name="tracking" required placeholder="输入或扫码录入运单号"/></Field>
+    <Field label="快递公司"><Select name={prefix+'carrier'} required placeholder="选择快递公司" options={carriers} defaultValue=""/></Field>
+    <Field label="快递单号"><input name={prefix+'tracking'} required placeholder="输入或扫码录入运单号"/></Field>
   </div>;
 }
-function ItemLinks({rows,lines,open,extra,openProcurement}) {
-  return <Table columns={['商品','客户订单','应到件数',...(extra?['实收结果']:[]),...(openProcurement?['采购操作']:[])]} label="单据商品明细">{rows.map(row=>{
+function InboundWaybillForm({close,onSave}) {
+  const [entries,setEntries]=useState([1]);
+  return <Form close={close} label={entries.length>1?'保存全部运单':'保存运单'} onSave={data=>onSave(entries.map(id=>({
+    carrier:data[id+'-carrier'],tracking:data[id+'-tracking'],
+  })))}>
+    <Info>一张运单对应一个包裹。可一次登记多张，也可在供应商采购单里继续追加。仓库拆包时清点商品和件数。</Info>
+    {entries.map((id,index)=><div key={id} role="group" aria-label={'运单 '+(index+1)}>
+      {entries.length>1&&<div className="section-line"><strong>运单 {index+1}</strong><Button quiet className="small" aria-label={'移除运单 '+(index+1)} onClick={()=>setEntries(prev=>prev.filter(entry=>entry!==id))}>移除</Button></div>}
+      <WaybillFields prefix={id+'-'}/>
+    </div>)}
+    <div><Button icon="plus" onClick={()=>setEntries(prev=>[...prev,prev.at(-1)+1])}>添加运单</Button></div>
+  </Form>;
+}
+function ItemLinks({rows,lines,open,extra,openProcurement,quantityLabel='件数'}) {
+  return <Table columns={['商品','客户订单',quantityLabel,...(extra?['实收结果']:[]),...(openProcurement?['采购操作']:[])]} label="单据商品明细">{rows.map(row=>{
     const item=lines.get(row.line);
     return <tr key={row.line}><td><strong>{item.name}</strong><Muted>{item.spec}</Muted></td><td><LinkButton onClick={()=>open({kind:'order',id:item.order.id,line:row.line})}>{item.order.id}</LinkButton></td><td>{row.qty} 件</td>
-      {extra&&<td>{row.good===undefined?'待实收':<>{row.good} 合格 / {row.bad} 不良 / {row.qty-row.good-row.bad} 短少<Muted>{row.location||row.note}</Muted></>}</td>}
+      {extra&&<td>{row.good===undefined?'待实收':<>{row.good} 合格 / {row.bad} 不良{row.qty>row.good+row.bad&&<> / {row.qty-row.good-row.bad} 短少</>}<Muted>{row.location||row.note}</Muted></>}</td>}
       {openProcurement&&<td>{!item.sku&&<LinkButton onClick={()=>openProcurement(item.id)}>查看采购明细</LinkButton>}</td>}</tr>;
   })}</Table>;
 }
@@ -142,23 +154,19 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
       break;
     }
     case 'purchase': {
-      const remaining=qty(unassigned(po));
-      const {label,...target}=inboundAction(po);
       subtitle=po.external+' · '+po.supplier;
       content=<><Body>
         <Panel className="detail-card"><PanelTitle aside={<Chip>{purchaseState(po)}</Chip>}>采购记录</PanelTitle>
           <Details items={ [['供应商订单号',po.external],['供应商',po.supplier],['采购员',po.owner],
-            ['预计到货',po.due],['采购总价',po.cost==null?'—':new Intl.NumberFormat('zh-CN',{style:'currency',currency:po.currency||'CNY'}).format(po.cost)],['供应商确认',po.confirmedAt||'待登记'],['数量',qty(po.rows)+' 件'],['尚未分配运单',remaining+' 件']] }/>
+            ['预计到货',po.due],['采购总价',po.cost==null?'—':new Intl.NumberFormat('zh-CN',{style:'currency',currency:po.currency||'CNY'}).format(po.cost)],['供应商确认',po.confirmedAt||'待登记'],['采购数量',qty(po.rows)+' 件'],['已登记运单',po.parcels.length+' 张']] }/>
         </Panel>
-        <Panel><PanelTitle>关联订单商品</PanelTitle><ItemLinks rows={po.rows} lines={lineMap} open={open} openProcurement={lineId=>go('proc-pool',lineId,'purchase-item')}/></Panel>
+        <Panel><PanelTitle>关联订单商品</PanelTitle><ItemLinks rows={po.rows} lines={lineMap} open={open} quantityLabel="采购件数" openProcurement={lineId=>go('proc-pool',lineId,'purchase-item')}/></Panel>
         <Panel className="detail-card"><PanelTitle>来货运单</PanelTitle>
-          {po.parcels.length?<InboundParcels parcels={po.parcels} open={open} showActions={remaining>0||po.parcels.length>1}/>:<p className="muted">待采购员手工登记。</p>}
+          {po.parcels.length?<InboundParcels parcels={po.parcels} open={open}/>:<p className="muted">待采购员手工登记。</p>}
         </Panel>
-        {!remaining&&po.parcels.length>0&&<Info>采购的 {qty(po.rows)} 件商品均已关联运单，请按包裹处理到仓、实收或查看记录。</Info>}
       </Body><Footer>
         <Button onClick={()=>open({kind:'confirm-po',id})}>登记交期确认</Button>
-        {remaining>0?<Button primary onClick={()=>open({kind:'waybill',id})}>登记来货运单</Button>:
-          po.parcels.length===1&&<Button primary onClick={()=>open(target)}>{label}</Button>}
+        <Button primary onClick={()=>open({kind:'waybill',id})}>{po.parcels.length?'追加来货运单':'登记来货运单'}</Button>
       </Footer></>;
       break;
     }
@@ -170,11 +178,7 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
       break;
     case 'waybill': {
       subtitle=po.supplier+' · '+po.external;
-      const rows=unassigned(po);
-      content=form('保存运单',data=>finish(kind,{...data,id,rows:rows.map(r=>({line:r.line,qty:Number(data[r.line])}))},'来货运单已登记',{kind:'purchase',id}),<>
-        <WaybillFields/><Info>一张运单对应一个来货包裹。拆包发货时，逐张运单登记本包件数。</Info>
-        <div className="item-fields">{rows.map((r)=><Field key={r.line} label={lineMap.get(r.line).name+' · '+lineMap.get(r.line).order.id+' · 待分配 '+r.qty+' 件'}><input name={r.line} type="number" min="0" max={r.qty} step="1" required defaultValue={r.qty}/></Field>)}</div>
-      </>,!rows.length);
+      content=<InboundWaybillForm close={onBack||close} onSave={waybills=>finish(kind,{id,waybills},'已登记 '+waybills.length+' 张来货运单',{kind:'purchase',id})}/>;
       break;
     }
     case 'parcel':
@@ -184,7 +188,8 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
           <Details items={ [['供应商订单号',<LinkButton onClick={()=>open({kind:'purchase',id:parcel.po.id})}>{parcel.po.external}</LinkButton>],['来货包裹',parcel.id],['快递公司',parcel.carrier],['运单号',parcel.tracking],['供应商',parcel.po.supplier],['最近更新',parcel.at],['仓库实收',parcel.checkedAt],['经办人',parcel.owner||parcel.po.owner]] }/>
         </Panel>
         <Panel className="detail-card"><PanelTitle>物流节点</PanelTitle><div className="timeline"><i/><div><strong>{parcel.status==='已实收'?'仓库实收':parcel.status==='待实收'?'已到仓 · 待实收':'运单已登记'}</strong><Muted>{parcel.checkedAt||parcel.at}</Muted><p>{parcel.status==='已实收'?'已记录实收、质检及对应库位。':parcel.notes}</p></div></div></Panel>
-        <Panel><PanelTitle>包裹商品</PanelTitle><ItemLinks rows={parcel.rows} lines={lineMap} open={open} extra/></Panel>
+        {parcel.rows.length?<Panel><PanelTitle>包裹商品</PanelTitle><ItemLinks rows={parcel.rows} lines={lineMap} open={open} extra/></Panel>:
+          <Panel className="detail-card"><PanelTitle>包裹商品</PanelTitle><p className="muted">仓库实收时确认本包商品及件数。</p></Panel>}
       </Body><Footer><Button onClick={()=>goTo('inbound',parcel.po.external)}>查看供应商来货</Button>
         {parcel.status==='运输中'&&<Button primary onClick={()=>direct('sign',{id},'已登记到仓，等待仓库实收',{kind:'parcel',id})}>确认包裹已到仓</Button>}
         {parcel.status==='待实收'&&<Button primary icon="scan" onClick={()=>open({kind:'receive',id})}>实收质检</Button>}
@@ -192,23 +197,28 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
       break;
     case 'receive': {
       subtitle=parcel.tracking+' · '+parcel.po.external;
-      const pendingRows=parcel.rows.filter(row=>row.good===undefined);
-      content=form('确认实收并入库',data=>finish(kind,{id,rows:pendingRows.map(r=>({
-        line:r.line,good:Number(data[r.line+'-good']),bad:Number(data[r.line+'-bad']),
-        location:data[r.line+'-bin'],note:data[r.line+'-note'],
-      }))},'实收已登记，订单进度和库存已更新',{kind:'parcel',id}),<>
-        <Info icon="scan">合格件入对应库位并占用给原订单。不良件入 Q-01 隔离区。短少按应到减实收计算，并生成来货异常。</Info>
+      const hasManifest=parcel.rows.length>0;
+      const pendingRows=hasManifest?parcel.rows.filter(row=>row.good===undefined):unconfirmedParcelRows(parcel.po);
+      content=form('确认实收并入库',data=>{
+        const rows=pendingRows.map(r=>({
+          line:r.line,good:Number(data[r.line+'-good']),bad:Number(data[r.line+'-bad']),
+          location:data[r.line+'-bin'],note:data[r.line+'-note'],
+        }));
+        finish(kind,{id,rows:hasManifest?rows:rows.filter(row=>row.good||row.bad)},'实收已登记，订单进度和库存已更新',{kind:'parcel',id});
+      },<>
+        <Info icon="scan">{hasManifest?'核对已记录的本包应到件数，短少或不良会生成来货异常。':'按本包清点结果填写合格和不良件数，未收到的商品填 0。剩余采购件数继续等待后续来货。'}合格件入对应库位并占用给原订单，不良件入 Q-01 隔离区。</Info>
+        {!pendingRows.length&&<Info tone="warning">该采购单已无可录入件数，请联系采购员核对该包裹。</Info>}
         {pendingRows.map((r,index)=>{
           const item=lineMap.get(r.line);
-          return <Panel className="detail-card" key={r.line}><PanelTitle aside={<Tag>应到 {r.qty} 件</Tag>}>{item.name} <span className="muted">{item.order.id}</span></PanelTitle>
+          return <Panel className="detail-card" key={r.line}><PanelTitle aside={<Tag>{hasManifest?'应到':'可录入'} {r.qty} 件</Tag>}>{item.name} <span className="muted">{item.order.id}</span></PanelTitle>
             <div className="form-grid receipt-grid">
-              <Field label="合格件数"><input type="number" name={r.line+'-good'} min="0" max={r.qty} defaultValue={r.qty} required/></Field>
+              <Field label="合格件数"><input type="number" name={r.line+'-good'} min="0" max={r.qty} defaultValue={hasManifest?r.qty:0} required/></Field>
               <Field label="不良件数"><input type="number" name={r.line+'-bad'} min="0" max={r.qty} defaultValue="0" required/></Field>
               <Field label="合格商品库位"><Select options={locations} name={r.line+'-bin'} defaultValue={locations[index%locations.length]}/></Field>
-              <Field label="异常说明"><input name={r.line+'-note'} placeholder="短少或不良时必填"/></Field>
+              <Field label="异常说明"><input name={r.line+'-note'} placeholder={hasManifest?'短少或不良时必填':'有不良件时必填'}/></Field>
             </div></Panel>;
         })}
-      </>);
+      </>,!pendingRows.length);
       break;
     }
     case 'pack':

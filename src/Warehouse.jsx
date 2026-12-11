@@ -9,7 +9,7 @@ export function Inventory({state,open,routeQuery}) {
   return <>
     <Metrics items={[
       {label:'合格现有',value:qty(rows,'onHand'),unit:'件',icon:'boxes'}, {label:'订单占用',value:qty(rows,'occupied'),unit:'件',icon:'orders',tone:'blue'},
-      {label:'可用现货',value:qty(rows,'available'),unit:'件',icon:'warehouse',tone:'green'}, {label:'在途库存',value:qty(rows,'inTransit'),unit:'件',icon:'truck',tone:'amber'},
+      {label:'可用现货',value:qty(rows,'available'),unit:'件',icon:'warehouse',tone:'green'}, {label:'已知在途件数',value:qty(rows,'inTransit'),unit:'件',icon:'truck',tone:'amber'},
     ]}/>
     <Panel>
       <Tabs value={tab} onChange={setTab} items={['全部','订单专用','Shop 现货','不良隔离']}/>
@@ -17,7 +17,7 @@ export function Inventory({state,open,routeQuery}) {
       <Table width={820} columns={['商品 / 库存类型','关联订单','库位','现有','占用','可用','待到货','不良隔离','操作']} label="库存台账">
         {list.map(r=><tr key={r.id}><td><div className="product-cell"><ProductMark category={r.category}/><div><strong>{r.name}</strong><Muted>{r.sku}</Muted></div></div></td>
           <td>{r.item?<LinkButton onClick={()=>open({kind:'order',id:r.order,line:r.id})}>{r.order}</LinkButton>:<span className="muted">{r.reserved.length} 笔占用</span>}</td><td>{r.location}</td>
-          <td>{r.onHand}</td><td>{r.occupied}</td><td><strong>{r.available}</strong></td><td>{r.incoming}{r.incoming>0&&<Muted>{r.unsent||0} 待发 · {r.inTransit||0} 在途 · {r.arriving||0} 待实收</Muted>}</td><td>{r.rejected}</td>
+          <td>{r.onHand}</td><td>{r.occupied}</td><td><strong>{r.available}</strong></td><td>{r.incoming}{r.incoming>0&&<Muted>{r.unknownContents||0} 件待确认包裹归属 · {r.inTransit||0} 在途 · {r.arriving||0} 待实收</Muted>}</td><td>{r.rejected}</td>
           <td><Button className="small" onClick={()=>open(r.item?{kind:'inventory-line',id:r.id}:{kind:'count',id:r.id})}>{r.item?'查看库存':'盘点调整'}</Button></td>
         </tr>)}</Table>
     </Panel>

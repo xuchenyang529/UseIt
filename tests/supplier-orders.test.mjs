@@ -29,8 +29,9 @@ test('legacy purchase references and logs migrate while same-number suppliers st
   assert.equal(first.id,migratedId);
 
   const updated=apply(state,'waybill',{
-    id:second.id,carrier:'顺丰速运',tracking:'SUPPLIER-0987',rows:[{line:second.rows[0].line,qty:1}],
+    id:second.id,carrier:'顺丰速运',tracking:'SUPPLIER-0987',
   });
   assert.equal(updated.purchases.find(purchase=>purchase.id===first.id).parcels.length,1);
   assert.equal(updated.purchases.find(purchase=>purchase.id===second.id).parcels[0].tracking,'SUPPLIER-0987');
+  assert.deepEqual(updated.purchases.find(purchase=>purchase.id===second.id).parcels[0].rows,[]);
 });
