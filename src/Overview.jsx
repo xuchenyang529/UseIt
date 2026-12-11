@@ -45,7 +45,7 @@ export function System({state,go,rules}) {
   const [query,setQuery]=useState('');
   if (rules) return <div className="rule-stack">
     <Panel className="overview-panel"><PanelTitle icon="activity">单据关系</PanelTitle>
-      <div className="rule-flow">{[['订单商品','orders'],['供应商采购单','proc-records'],['来货包裹','inbound'],['库存批次','stock'],['用户发货单','outbound']].map(([name,page],i)=><React.Fragment key={page}>{i>0&&<Icon name="arrow"/>}<Button onClick={()=>go(page)}>{name}</Button></React.Fragment>)}</div>
+      <div className="rule-flow">{[['订单商品','orders'],['供应商采购单','inbound'],['来货包裹','inbound'],['库存批次','stock'],['用户发货单','outbound']].map(([name,page],i)=><React.Fragment key={name}>{i>0&&<Icon name="arrow"/>}<Button onClick={()=>go(page)}>{name}</Button></React.Fragment>)}</div>
       <p className="muted">一笔客户订单有多条商品。一笔采购单可合并多个客户订单的同类商品，可拆成多个包裹。入库批次记录商品、件数、运单和库位。</p>
     </Panel>
     <Panel className="overview-panel"><PanelTitle icon="clipboard">状态、写入与阻塞</PanelTitle><Table columns={['业务事件','更新状态','下游动作']}>{[

@@ -47,7 +47,7 @@ export function projectApprovedOrders(state, seeds, resetSamples = false) {
     if (!order) return [];
     const source=normalized.get(id);
     const sourceItems=lotsByLine(source?[source]:[]);
-    const items=order.items.filter(item=>!item.sku&&getProductSource(item,order)!=='Shop').map(item=>{
+    const items=order.items.filter(item=>!item.sku).map(item=>{
       const old=sourceItems.get(item.id);
       const purchases=(byLine.get(item.id)??[]).map(record=>{
         const original=getPurchases(old??{}).find(row=>row.reference===record.reference&&row.supplier===record.supplier);

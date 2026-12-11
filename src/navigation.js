@@ -1,7 +1,7 @@
 export const navigation = [
   {id:'overview', title:'业务全景',icon:'overview', pages:[['overview','履约概览'],['sources','订单来源']]},
   {id:'orders', title:'订单管理',icon:'orders', pages:[['orders','订单列表'],['order-changes','审核与改单'],['order-exceptions','订单异常']]},
-  {id:'procurement',title:'采购台',icon:'clipboard',pages:[['proc-pool','采购明细'],['proc-shop','Shop 商品'],['proc-records','采购单与交期'],['suppliers','供应商档案']]},
+  {id:'procurement',title:'采购台',icon:'clipboard',pages:[['proc-pool','采购明细'],['suppliers','供应商档案']]},
   {id:'shipping',title:'收发货台',icon:'truck',pages:[['inbound','供应商来货'],['outbound','用户发货'],['in-issues','来货异常']]},
   {id:'inventory',title:'库存与仓储',icon:'warehouse',pages:[['stock','库存总览'],['locations','库位与齐套'],['ledger','库存流水与盘点']]},
   {id:'after',title:'售后管理',icon:'return',pages:[['after','售后工单']]},
@@ -15,8 +15,6 @@ export const descriptions={
   'order-changes':'审核发货前的客户地址变更，保留历史，并在待审核时暂停打包。',
   'order-exceptions':'查看影响整单交付的生产资料、到货及售后问题。',
   'proc-pool':'按商品准备生产资料、跟进供应商补件并批量登记采购。',
-  'proc-shop':'按 SKU 查看 Shop 商品的关联订单和下单总件数。',
-  'proc-records':'以供应商订单为单位，跟进确认、交期和来货进度。',
   suppliers:'按制品类别查找供应商，查看负责人和参考交期。',
   inbound:'以供应商订单号归集来货包裹，扫码或查运单后清点、质检与入库。',
   outbound:'按客户订单拣货。整单商品全部合格入库后可打包发货。',

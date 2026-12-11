@@ -40,6 +40,13 @@ export function addSplitShipmentSample(state) {
   return state;
 }
 
+export function addFulfillmentSamples(state) {
+  if (!state.orders.some(order=>order.id==='DEMO-10131')) {
+    state.orders.push(makeOrder(10131,'Shop',99,[['山海纪念挂件','挂件',2]],13));
+  }
+  return addSplitShipmentSample(state);
+}
+
 export function initialState() {
   const orders = [
     makeOrder(10129, '画布', 713.4, [['猫咪雨伞挂件','挂件',2],['海边场景立牌','立牌',1],['白云亚克力书签','书签',2,2],['月亮行李牌','行李牌',1,1],['松果磁贴','磁贴',3],['彩虹相框','相框',1,1],['郁金香徽章','徽章',4,4],['小狗钥匙扣','钥匙扣',2]], 11),
@@ -81,7 +88,7 @@ export function initialState() {
     item.lot[0].ref=po.parcels[0].id;
     purchases.push(po);
   });
-  return addSplitShipmentSample({
+  return addFulfillmentSamples({
     sequence: 100, orders, purchases, supplierOrderNumbersOnly:true,
     stock: [{ sku:'SHOP-AC-01', name:'海风亚克力立牌', location:'B-01', available: 8 }],
     outbound: [

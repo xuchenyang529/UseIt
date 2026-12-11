@@ -55,8 +55,8 @@ export function InboundParcels({parcels,open,showActions=true}) {
   });
 }
 
-export function Inbound({state,open,notify,routeQuery}) {
-  const initial={query:routeQuery,supplier:'',status:''};
+export function Inbound({state,open,notify,routeQuery,routeSource}) {
+  const initial={query:routeQuery,supplier:suppliers.find(s=>s.name===routeSource)?.name??'',status:''};
   const [draft,setDraft]=useState(initial),[filter,setFilter]=useState(initial),[expanded,setExpanded]=useState([]);
   const [visibleColumns,setVisibleColumns]=useState([]);
   const extraColumns=optionalInboundColumns.filter(column=>visibleColumns.includes(column.key));
@@ -71,7 +71,7 @@ export function Inbound({state,open,notify,routeQuery}) {
     purchaseState(p)===status;
   const toggleFilter=status=>{const value=filter.status===status?'':status;setDraft({...draft,status:value});setFilter({...filter,status:value});};
   const list=state.purchases.filter(po=>
-    match(filter.query,po.external,po.supplier,po.parcels.map(p=>p.tracking),po.rows.flatMap(row=>[lines.get(row.line)?.name,lines.get(row.line)?.order.id]))&&
+    match(filter.query,po.external,po.supplier,po.parcels.map(p=>p.tracking),po.rows.flatMap(row=>[row.line,lines.get(row.line)?.name,lines.get(row.line)?.order.id]))&&
     (!filter.supplier||po.supplier===filter.supplier)&&statusMatch(po,filter.status));
   const set=(key,value)=>setDraft(prev=>({...prev,[key]:value}));
   return <>

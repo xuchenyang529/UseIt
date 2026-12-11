@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {apply,initialState,stockRows} from '../src/domain.js';
+import {addFulfillmentSamples,apply,initialState,stockRows} from '../src/domain.js';
 import {projectApprovedOrders} from '../src/approved-procurement/state.js';
+
+test('Shop made-to-order lines retain their source while reserved stock stays out of procurement',()=>{
+  const state=initialState();
+  state.orders=state.orders.filter(order=>order.id!=='DEMO-10131');
+  addFulfillmentSamples(state);
+  addFulfillmentSamples(state);
+  const orders=projectApprovedOrders(state,[]);
+  const shopLines=orders.flatMap(order=>order.items).filter(item=>item.source==='Shop');
+  assert.deepEqual(shopLines.map(item=>item.name),['山海纪念挂件']);
+  assert.equal(stockRows(state).find(row=>row.sku==='SHOP-AC-01').occupied,3);
+});
 
 test('receiving in either workspace updates the same parcel without repeating receipt',()=>{
   const orderId='DEMO-10119';

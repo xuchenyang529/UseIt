@@ -153,9 +153,6 @@ td strong{color:var(--navy)}
 .inline-card>.chip{margin-left:auto}
 .inline-card .text-link{font-size:12px}
 .product-cell{display:flex;align-items:center;gap:9px;min-width:155px}
-.shop-order-links{display:grid;gap:5px;list-style:none;margin:5px 0 0;padding:0}
-.shop-order-links li{display:flex;align-items:baseline;gap:12px}
-.shop-order-links li>span{white-space:nowrap;color:var(--muted);font-size:12px}
 .product-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;flex:none;font-size:14px;font-weight:650;background:#f4f0ee;color:#6a6057}
 .product-mark.peach{background:#f8eade;color:#884820}
 .product-mark.blue{background:#e5eef7;color:#38678b}

@@ -1,10 +1,10 @@
 import React, {useEffect,useRef,useState} from 'react';
 import logo from './assets/useit-mark.svg';
-import {addSplitShipmentSample,apply,initialState} from './domain.js';
+import {addFulfillmentSamples,apply,initialState} from './domain.js';
 import {migratePurchaseNumbers} from './supplier-orders.js';
 import {allPages,navigation,descriptions} from './navigation.js';
 import {OrderChanges,Orders} from './Orders.jsx';
-import {PurchaseRecords,ShopProducts,SupplierList} from './Procurement.jsx';
+import {SupplierList} from './Procurement.jsx';
 import {ApprovedWorkbench} from './approved-procurement/Workbench.jsx';
 import {Inbound,Issues,Outbound} from './Shipping.jsx';
 import {Bins,Inventory,Ledger} from './Warehouse.jsx';
@@ -14,11 +14,13 @@ import {Button,Icon} from './ui.jsx';
 
 const storageKey='useit-integrated-fulfillment-v1';
 const routes=new Map(allPages);
+const replacedRoutes=new Map([['proc-shop','proc-pool'],['proc-records','inbound']]);
 const groupFor=page=>navigation.find(group=>group.pages.some(([key])=>key===page));
 function readRoute() {
   const [pagePart,search='']=window.location.hash.slice(1).split('?');
   const params=new URLSearchParams(search);
-  return {page:routes.has(pagePart)?pagePart:'orders',query:params.get('q')||'',source:params.get('source')||''};
+  const page=replacedRoutes.get(pagePart)??pagePart;
+  return {page:routes.has(page)?page:'orders',query:params.get('q')||'',source:params.get('source')||''};
 }
 const pathOf=(page,query='',source='')=>{
   const params=new URLSearchParams();
@@ -27,7 +29,7 @@ const pathOf=(page,query='',source='')=>{
   return '#'+page+(params.size?'?'+params:'');
 };
 function persisted() {
-  try { const content=localStorage.getItem(storageKey);if(content)return addSplitShipmentSample(migratePurchaseNumbers(JSON.parse(content))); } catch {}
+  try { const content=localStorage.getItem(storageKey);if(content)return addFulfillmentSamples(migratePurchaseNumbers(JSON.parse(content))); } catch {}
   return initialState();
 }
 function Workspace({page,state,go,open,notify,routeQuery,routeSource,readState,commit}) {
@@ -39,8 +41,6 @@ function Workspace({page,state,go,open,notify,routeQuery,routeSource,readState,c
     case 'order-changes': return <OrderChanges {...props}/>;
     case 'order-exceptions': return <Issues {...props} mode="order"/>;
     case 'proc-pool': return <ApprovedWorkbench routeQuery={routeQuery} routeSource={routeSource} go={go} readState={readState} commit={commit} notify={notify}/>;
-    case 'proc-shop': return <ShopProducts {...props}/>;
-    case 'proc-records': return <PurchaseRecords {...props}/>;
     case 'suppliers': return <SupplierList {...props}/>;
     case 'inbound': return <Inbound {...props}/>;
     case 'outbound': return <Outbound {...props}/>;

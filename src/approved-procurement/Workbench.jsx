@@ -44,7 +44,7 @@ export function ApprovedWorkbench({routeQuery,routeSource,go,readState,commit,no
         query:routeQuery,locations,parseTags:parseProductTags,
         itemId:routeSource==='purchase-item'?routeQuery:'',
         openOrders:(ids,query='')=>project.current.go('orders',ids.length?ids.join('、'):query),
-        openPurchaseRecords:reference=>project.current.go('proc-records',reference),
+        openPurchaseRecords:(reference,supplier)=>project.current.go('inbound',reference,supplier),
         initialOrders:seeds=>projectApprovedOrders(project.current.readState(),seeds),
         resetSamples:seeds=>{
           resetIds=seeds.map(order=>order.id);
