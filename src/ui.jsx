@@ -25,7 +25,7 @@ export function Button({ icon, children, primary, quiet, className='', type='but
 export const stageTone = label => {
   if (['已齐套','已实收','已签收','已寄出','已有现货','已发货','已关闭','已通过','已打包','可采购','已支付'].includes(label)) return 'green';
   if (['制作中','运输中','已采购','待打包','已发包','补单中'].includes(label)) return 'blue';
-  if (['待接单','待审核','待实收','部分实收','待复核','待登记运单','待发货','待处理','已下载 · 待发','待确认'].includes(label)) return 'amber';
+  if (['待接单','待审核','待实收','部分实收','待复核','待登记运单','待物流更新','待发货','待处理','已下载 · 待发','待确认'].includes(label)) return 'amber';
   if (['需处理','已驳回','实收有差异','有异常'].includes(label)) return 'red';
   return 'gray';
 };

@@ -1,6 +1,7 @@
 import React, {useEffect,useRef,useState} from 'react';
 import logo from './assets/useit-mark.svg';
 import {addFulfillmentSamples,apply,initialState} from './domain.js';
+import {advanceInboundTracking} from './inbound-tracking.js';
 import {migratePurchaseNumbers} from './supplier-orders.js';
 import {allPages,navigation,descriptions} from './navigation.js';
 import {OrderChanges,Orders} from './Orders.jsx';
@@ -56,7 +57,7 @@ function Workspace({page,state,go,open,notify,routeQuery,routeSource,readState,c
 }
 
 export function App() {
-  const [state,setState]=useState(persisted), [route,setRoute]=useState(readRoute),[layers,setLayers]=useState([]);
+  const [state,setState]=useState(()=>advanceInboundTracking(persisted())), [route,setRoute]=useState(readRoute),[layers,setLayers]=useState([]);
   const [toast,setToast]=useState(''),[menu,setMenu]=useState(false);
   const latest=useRef(state), timer=useRef(null), differentTab=useRef(false);
   useEffect(()=>{
@@ -64,6 +65,21 @@ export function App() {
     const onStorage=event=>{if(event.key===storageKey)differentTab.current=true;};
     window.addEventListener('hashchange',sync);window.addEventListener('storage',onStorage);
     return ()=>{window.removeEventListener('hashchange',sync);window.removeEventListener('storage',onStorage);clearTimeout(timer.current);};
+  },[]);
+  useEffect(()=>{
+    const updateTracking=()=>{
+      if(differentTab.current) return;
+      const updated=advanceInboundTracking(latest.current);
+      if(updated===latest.current) return;
+      latest.current=updated;
+      setState(updated);
+    };
+    const interval=window.setInterval(updateTracking,1000);
+    document.addEventListener('visibilitychange',updateTracking);
+    return ()=>{
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange',updateTracking);
+    };
   },[]);
   const notify=message=>{clearTimeout(timer.current);setToast(message);timer.current=setTimeout(()=>setToast(''),3800);};
   const go=(page,query='',source='')=>{
@@ -88,7 +104,7 @@ export function App() {
   };
   const commit=(type,payload)=>{
     if(differentTab.current)throw Error('另一标签页已更新演练数据，请刷新页面后重试。');
-    const updated=apply(latest.current,type,payload);
+    const updated=apply(advanceInboundTracking(latest.current),type,payload);
     save(updated);
     return updated;
   };

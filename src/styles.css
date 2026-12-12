@@ -236,6 +236,7 @@ dialog.modal{width:min(565px,calc(100vw - 18px))}
 .timeline{display:flex;align-items:flex-start;gap:9px}
 .timeline>i{width:9px;height:9px;border-radius:50%;background:#d77037;margin:5px 3px 0}
 .timeline p{margin-top:4px;font-size:13px}
+.tracking-events{display:grid;gap:12px;list-style:none;padding:0;margin:0}
 .guide-list{display:grid;gap:8px}
 .guide-list button{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--navy)}
 .guide-list button:hover{background:#f9f6f2}

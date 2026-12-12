@@ -87,7 +87,7 @@ function addSeedOrder(entry) {
 }
 
 export function mergeApprovedOrders(state, incoming, options) {
-  const { now, nextId, addLedger, addIssue, record, resetIds=[], locations }=options;
+  const { now, trackingStartedAt, nextId, addLedger, addIssue, record, resetIds=[], locations }=options;
   const reset=new Set(resetIds);
   const resetLineIds=new Set(state.orders.filter(order=>reset.has(order.id)).flatMap(order=>order.items.map(item=>item.id)));
   if (reset.size) {
@@ -157,7 +157,7 @@ export function mergeApprovedOrders(state, incoming, options) {
         const header={
           id:previous?.id??crypto.randomUUID(), external:purchase.reference,supplier:purchase.supplier,
           owner:previous?.owner??order.owner??'采购员',at:previous?.at??timestamp(purchase.at)??now,
-          due:previous?.due,confirmedAt:previous?.confirmedAt,issue:previous?.issue,cost:previous?.cost,currency:previous?.currency,
+          issue:previous?.issue,cost:previous?.cost,currency:previous?.currency,
           rows:previous?.rows.filter(unrelated)??[],parcels:[],
         };
         group={header,previous,parcels:new Map()};
@@ -178,9 +178,9 @@ export function mergeApprovedOrders(state, incoming, options) {
         const before=previous?.parcels.find(parcel=>parcel.id===row.hostParcelId||parcelKey(parcel.carrier,parcel.tracking)===key);
         if (!parcel) {
           parcel={
-            id:before?.id??nextId(state,'IN'),carrier:fullCarrier(row.carrier),tracking:row.tracking,
-            at:before?.at??now,checkedAt:before?.checkedAt,owner:before?.owner,
-            status:before?.status??'运输中',notes:before?.notes??'采购台已手工登记运单。',
+            ...before, id:before?.id??nextId(state,'IN'),carrier:fullCarrier(row.carrier),tracking:row.tracking,
+            at:before?.at??now,trackingStartedAt:before?before.trackingStartedAt:trackingStartedAt,
+            status:before?.status??'待物流更新',
             rows: before?.rows.filter(unrelated)??[],
           };
           parcels.set(key,parcel);

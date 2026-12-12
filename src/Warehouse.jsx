@@ -17,7 +17,7 @@ export function Inventory({state,open,routeQuery}) {
       <Table width={820} columns={['商品 / 库存类型','关联订单','库位','现有','占用','可用','待到货','不良隔离','操作']} label="库存台账">
         {list.map(r=><tr key={r.id}><td><div className="product-cell"><ProductMark category={r.category}/><div><strong>{r.name}</strong><Muted>{r.sku}</Muted></div></div></td>
           <td>{r.item?<LinkButton onClick={()=>open({kind:'order',id:r.order,line:r.id})}>{r.order}</LinkButton>:<span className="muted">{r.reserved.length} 笔占用</span>}</td><td>{r.location}</td>
-          <td>{r.onHand}</td><td>{r.occupied}</td><td><strong>{r.available}</strong></td><td>{r.incoming}{r.incoming>0&&<Muted>{r.unknownContents||0} 件待确认包裹归属 · {r.inTransit||0} 在途 · {r.arriving||0} 待实收</Muted>}</td><td>{r.rejected}</td>
+          <td>{r.onHand}</td><td>{r.occupied}</td><td><strong>{r.available}</strong></td><td>{r.incoming}{r.incoming>0&&<Muted>{r.unknownContents||0} 件待确认包裹归属{r.trackingPending>0&&' · '+r.trackingPending+' 待物流更新'} · {r.inTransit||0} 在途 · {r.arriving||0} 待实收</Muted>}</td><td>{r.rejected}</td>
           <td><Button className="small" onClick={()=>open(r.item?{kind:'inventory-line',id:r.id}:{kind:'count',id:r.id})}>{r.item?'查看库存':'盘点调整'}</Button></td>
         </tr>)}</Table>
     </Panel>

@@ -1,10 +1,11 @@
 import React, { Fragment, useEffect, useId, useRef, useState } from 'react';
 import {getLines,getParcels,orderState,purchaseState,qty,suppliers} from './domain.js';
+import {expectedInboundArrival,parcelInTransit} from './inbound-tracking.js';
 import {inboundAction,parcelAction} from './shipping-workflow.js';
 import {Button,CellDate,Chip,Field,FilterForm,Icon,LinkButton,Metrics,Muted,Panel,Select,Table,Tabs,Tag,match} from './ui.jsx';
 
 const optionalInboundColumns=[
-  {key:'due',label:'预计到货',cell:purchase=><CellDate value={purchase.due}/>},
+  {key:'due',label:'预计到货',cell:purchase=><CellDate value={expectedInboundArrival(purchase)}/>},
   {key:'owner',label:'采购员',cell:purchase=>purchase.owner},
 ];
 
@@ -47,9 +48,11 @@ function InboundColumnVisibility({visible,onChange}) {
 export function InboundParcels({parcels,open}) {
   return parcels.map(parcel=>{
     const {label,...target}=parcelAction(parcel);
+    const latest=parcel.trackingEvents?.at(-1);
     return <div className="linked-line" key={parcel.id}>
       <LinkButton onClick={()=>open({kind:'parcel',id:parcel.id})}>{parcel.tracking}</LinkButton>
-      <span>{parcel.carrier} · {parcel.rows.length?qty(parcel.rows)+' 件':'件数待实收'}</span><Chip>{parcel.status}</Chip><Muted>{parcel.at}</Muted>
+      <span>{parcel.carrier} · {parcel.rows.length?qty(parcel.rows)+' 件':'件数待实收'}</span><Chip>{parcel.status}</Chip>
+      <Muted>{latest&&latest.label!==parcel.status?latest.label+' · ':''}{latest?.at??parcel.at}</Muted>
       <Button className="small auto" onClick={()=>open(target)}>{label}</Button>
     </div>;
   });
@@ -63,9 +66,10 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
   const columns=['供应商订单号','供应商','商品 / 关联订单','运单 / 包裹','收货状态','实收进度',...extraColumns.map(column=>column.label),'操作'];
   const parcels=getParcels(state);
   const lines=new Map(getLines(state).map(i=>[i.id,i]));
-  const statuses=['待登记运单','运输中','待实收','部分实收','已实收','实收有差异'];
+  const statuses=['待登记运单','物流追踪中','待实收','部分实收','已实收','实收有差异'];
   const statusMatch=(p,status)=>!status||
-    (['运输中','待实收'].includes(status)&&p.parcels.some(parcel=>parcel.status===status))||
+    (status==='物流追踪中'&&p.parcels.some(parcelInTransit))||
+    (status==='待实收'&&p.parcels.some(parcel=>parcel.status==='待实收'))||
     (status==='已实收'&&p.parcels.some(parcel=>parcel.status==='已实收'))||
     purchaseState(p)===status;
   const toggleFilter=status=>{const value=filter.status===status?'':status;setDraft({...draft,status:value});setFilter({...filter,status:value});};
@@ -76,12 +80,12 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
   return <>
     <Metrics items={[
       {label:'待登记运单',value:state.purchases.filter(p=>!p.parcels.length).length,unit:'笔采购',icon:'clipboard',tone:'gray',action:()=>toggleFilter('待登记运单'),active:filter.status==='待登记运单'},
-      {label:'运输中',value:parcels.filter(p=>p.status==='运输中').length,unit:'包裹',icon:'truck',tone:'blue',action:()=>toggleFilter('运输中'),active:filter.status==='运输中'},
+      {label:'物流追踪中',value:parcels.filter(parcelInTransit).length,unit:'包裹',icon:'truck',tone:'blue',action:()=>toggleFilter('物流追踪中'),active:filter.status==='物流追踪中'},
       {label:'待实收质检',value:parcels.filter(p=>p.status==='待实收').length,unit:'包裹',icon:'inbound',tone:'amber',action:()=>toggleFilter('待实收'),active:filter.status==='待实收'},
       {label:'已实收入库',value:parcels.filter(p=>p.status==='已实收').length,unit:'包裹',icon:'packed',tone:'green',action:()=>toggleFilter('已实收'),active:filter.status==='已实收'},
     ]}/>
     <Panel>
-      <FilterForm label="筛选来货" hint="采购员手工登记运单，仓管按包裹实收" query="查询来货" count={list.length+' 笔供应商订单'}
+      <FilterForm label="筛选来货" hint="登记运单后自动追踪，仓管按包裹实收" query="查询来货" count={list.length+' 笔供应商订单'}
         extra={<InboundColumnVisibility visible={visibleColumns} onChange={setVisibleColumns}/>}
         onSubmit={()=>setFilter(draft)} onReset={()=>{const v={query:'',supplier:'',status:''};setDraft(v);setFilter(v);setExpanded([]);}} refresh={()=>notify('来货列表已刷新')}>
         <Field label="供应商订单 / 运单号"><input placeholder="扫描或输入订单号、运单号" value={draft.query} onChange={e=>set('query',e.target.value)}/></Field>

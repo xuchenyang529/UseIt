@@ -1,4 +1,5 @@
 import {mergeApprovedOrders} from './approved-procurement/state.js';
+import {parcelInTransit} from './inbound-tracking.js';
 
 export const suppliers = [
   { name: '青禾亚克力', categories: ['挂件', '立牌', '书签'], days: 3, owner: '林晓' },
@@ -36,7 +37,7 @@ export function addSplitShipmentSample(state) {
   const order=makeOrder(10130,'画布',169,[['月牙亚克力挂件','挂件',3],['星星亚克力挂件','挂件',2]],12);
   state.orders.push(order);
   createPurchase(state,{
-    supplier,external:splitShipmentSampleNumber,due:'2026-12-11',
+    supplier,external:splitShipmentSampleNumber,
     rows:order.items.map(item=>({line:item.id,qty:item.qty})),
   });
   return state;
@@ -66,11 +67,12 @@ export function initialState() {
   orders.filter(o=>o.source==='Shop').forEach(o=>{o.items[0].lot[0].location='B-01';});
   const [o29,o28,o27,o26,o25,o24] = orders;
   const p = (n, supplier, entries, parcels = []) => ({
-    id: crypto.randomUUID(), external: '3841209000'+n, supplier, owner: suppliers.find(s=>s.name===supplier).owner, due:'2026-12-11', at:fixtureTime,
+    id: crypto.randomUUID(), external: '3841209000'+n, supplier, owner: suppliers.find(s=>s.name===supplier).owner, at:fixtureTime,
     rows: entries.map(([item,count])=>({line:item.id,qty:count})), parcels,
   });
   const parcel = (n, entries, status, carrier='顺丰速运') => ({
     id:'IN-1209-0'+n, tracking:'SF126091280'+n, carrier, status, at:status==='待实收'?signedAt:fixtureTime,
+    ...(status==='运输中'?{trackingStartedAt:Date.now()}:{}),
     rows:entries.map(([item,count])=>({line:item.id,qty:count})), notes:status==='待实收'?'快递已送达示例仓，等待仓管签收验货。':'包裹已揽收，正在运往示例仓。',
   });
   const a = [[o29.items[0],2],[o28.items[4],1]];
@@ -146,6 +148,7 @@ export function purchaseState(po) {
   if (!po.parcels.length) return '待登记运单';
   if (po.parcels.some(p=>p.status==='待实收')) return '待实收';
   if (po.parcels.some(p=>p.status==='运输中')) return '运输中';
+  if (po.parcels.some(p=>p.status==='待物流更新')) return '待物流更新';
   if (po.parcels.some(p=>p.rows.some(r=>r.good<r.qty))) return '实收有差异';
   return unconfirmedParcelRows(po).length?'部分实收':'已实收';
 }
@@ -159,14 +162,14 @@ const getParcel = (state, id) => getParcels(state).find(p=>p.id===id);
 const getIssue = (state, id) => state.issues.find(i=>i.id===id);
 const addLedger = (s, payload) => s.ledger.unshift({id:idOf(s,'IV'),at:dateTime(),...payload});
 const addIssue = (s,payload) => s.issues.unshift({id:idOf(s,'EX'),status:'待处理',at:dateTime(),...payload});
-function createPurchase(s, { supplier, external, rows, due, cost='', owner='林晓', issue }) {
+function createPurchase(s, { supplier, external, rows, cost='', owner='林晓', issue }) {
   const vendor = suppliers.find(v=>v.name===supplier);
-  ensure(vendor && external && due, '请填写供应商、供应商订单号和交期。');
+  ensure(vendor && external, '请填写供应商和供应商订单号。');
   ensure(!s.purchases.some(p=>p.supplier===supplier&&p.external===external), '该供应商订单号已登记。');
   ensure(rows.length && rows.every(row=>whole(row.qty)&&row.qty>0&&vendor.categories.includes(lineBy(s,row.line)?.category)), '请核对供应商可生产的类别和采购件数。');
   ensure(cost===''||(Number.isFinite(Number(cost))&&Number(cost)>=0),'请填写有效的采购总价。');
   const id=crypto.randomUUID();
-  s.purchases.unshift({id,supplier,external,due,rows,parcels:[],owner,at:dateTime(),issue,cost:cost===''?null:Number(cost)});
+  s.purchases.unshift({id,supplier,external,rows,parcels:[],owner,at:dateTime(),issue,cost:cost===''?null:Number(cost)});
   record(s,issue?'登记补单':'登记采购',external,supplier);
   return id;
 }
@@ -175,7 +178,7 @@ export function apply(state, type, data) {
   switch (type) {
     case 'approved-procurement-orders':
       return mergeApprovedOrders(s,data.orders,{
-        now:dateTime(),nextId:idOf,addLedger,addIssue,record,locations,resetIds:data.resetIds,
+        now:dateTime(),trackingStartedAt:Date.now(),nextId:idOf,addLedger,addIssue,record,locations,resetIds:data.resetIds,
       });
     case 'approved-procurement-drafts':
     case 'approved-procurement-returned': {
@@ -217,33 +220,26 @@ export function apply(state, type, data) {
       createPurchase(s,{...data,rows:items.map(i=>({line:i.id,qty:i.qty-i.received}))});
       break;
     }
-    case 'confirm-po': {
-      const po=getPo(s,data.id);
-      ensure(po&&data.due, '请选择供应商承诺交期。');
-      po.due=data.due;
-      po.confirmedAt=dateTime();
-      record(s,'记录供应商确认',po.external,po.supplier+' · '+(data.note||'预计到货 ' + data.due));
-      break;
-    }
     case 'waybill': {
       const po=getPo(s,data.id);
       const waybills=(data.waybills??[data]).map(({carrier,tracking})=>({carrier,tracking:tracking?.trim()}));
       ensure(po&&waybills.length&&waybills.every(({carrier,tracking})=>carriers.includes(carrier)&&tracking), '请选择快递公司并填写运单号。');
       const key=({carrier,tracking})=>JSON.stringify([carrier,tracking.trim().toUpperCase()]);
       const registered=new Set(getParcels(s).map(key));
+      const trackingStartedAt=Date.now();
       for (const waybill of waybills) {
         const reference=key(waybill);
         ensure(!registered.has(reference),'运单号 '+waybill.tracking+' 已登记或重复填写。');
         registered.add(reference);
         const id=idOf(s,'IN');
-        po.parcels.push({id,...waybill,status:'运输中',at:dateTime(),notes:'运单已登记，等待到仓。',rows:[]});
+        po.parcels.push({id,...waybill,status:'待物流更新',at:dateTime(),trackingStartedAt,rows:[]});
         record(s,'登记来货运单',id,po.external+' · '+waybill.tracking);
       }
       break;
     }
     case 'sign': {
       const found=getParcel(s,data.id), parcel=found?.po.parcels.find(p=>p.id===data.id);
-      ensure(parcel?.status==='运输中','仅运输中的包裹可登记到仓。');
+      ensure(parcel&&parcelInTransit(parcel),'包裹已到仓或已实收。');
       parcel.status='待实收'; parcel.at=dateTime(); parcel.notes='已人工登记到仓，等待仓管清点质检。';
       record(s,'登记到仓',parcel.id,parcel.tracking);
       break;
@@ -384,12 +380,14 @@ export function stockRows(s) {
   const incomingParcels=getParcels(s).filter(p=>p.status!=='已实收');
   const unconfirmed=s.purchases.flatMap(unconfirmedParcelRows);
   const rows=getLines(s).filter(i=>!i.sku&&(!shipped.has(i.order.id)||i.rejected)).map(item=>{
+    const trackingPending=qty(incomingParcels.filter(p=>p.status==='待物流更新').flatMap(p=>p.rows).filter(r=>r.line===item.id));
     const inTransit=qty(incomingParcels.filter(p=>p.status==='运输中').flatMap(p=>p.rows).filter(r=>r.line===item.id));
     const arriving=qty(incomingParcels.filter(p=>p.status==='待实收').flatMap(p=>p.rows).filter(r=>r.line===item.id));
     const unknownContents=qty(unconfirmed.filter(r=>r.line===item.id));
     const occupied=shipped.has(item.order.id)?0:item.received;
     return {id:item.id,name:item.name,item,order:item.order.id,sku:'订单专用',category:item.category,
-      onHand:occupied,occupied,available:0,rejected:item.rejected,inTransit,arriving,unknownContents,incoming:inTransit+arriving+unknownContents,
+      onHand:occupied,occupied,available:0,rejected:item.rejected,inTransit,arriving,unknownContents,trackingPending,
+      incoming:trackingPending+inTransit+arriving+unknownContents,
       location:[...new Set([...(shipped.has(item.order.id)?[]:item.lot.map(l=>l.location)),...(item.rejected?['Q-01']:[])])].join(' / ')||'—',
     };
   }).filter(r=>r.onHand||r.incoming||r.rejected);

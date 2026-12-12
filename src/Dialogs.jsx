@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { strToU8, zipSync } from 'fflate';
 import {carriers,getLines,getParcels,lineState,locations,orderState,purchaseState,qty,splitShipmentSampleNumber,suppliers,unconfirmedParcelRows} from './domain.js';
+import {expectedInboundArrival,parcelInTransit} from './inbound-tracking.js';
 import {procProgress} from './Procurement.jsx';
 import {OrderDetail} from './Orders.jsx';
 import {InboundParcels} from './Shipping.jsx';
@@ -8,7 +9,7 @@ import {Button,Chip,Details,Field,Icon,Info,LinkButton,Modal,Muted,Panel,PanelTi
 
 const titles={
   order:'订单详情',product:'商品采购详情',download:'下载生产资料',send:'标记已发包',review:'复核生产资料',block:'登记供应商补件',
-  'purchase-new':'登记采购',purchase:'供应商采购单','confirm-po':'确认供应商交期',waybill:'手工登记来货运单',parcel:'来货包裹',
+  'purchase-new':'登记采购',purchase:'供应商采购单',waybill:'手工登记来货运单',parcel:'来货包裹',
   receive:'实收、质检与入库',pack:'整单拣货与打包',ship:'登记用户运单',outbound:'用户发货单',
   issue:'异常处理',replace:'登记补单','inventory-line':'订单库存详情',move:'移库',count:'现货盘点调整',
   'address-request':'申请改址','address-review':'审核改址','after-new':'登记售后','close-after':'登记售后处理结果',guide:'履约样单',reset:'重置示例数据',
@@ -51,7 +52,6 @@ function PurchaseFields({allowed=suppliers,defaultSupplier,external=true}) {
     <Field label="供应商"><Select name="supplier" required defaultValue={defaultSupplier||''} placeholder="选择供应商" options={allowed.map(v=>v.name)}/></Field>
     {external&&<>
       <Field label="供应商订单号"><input name="external" required placeholder="例如淘宝采购订单号"/></Field>
-      <Field label="预计到货日期"><input name="due" type="date" required defaultValue="2026-12-11"/></Field>
       <Field label="采购总价（元）"><input name="cost" type="number" min="0" step="0.01" placeholder="选填"/></Field>
     </>}
   </div>;
@@ -67,7 +67,7 @@ function InboundWaybillForm({close,onSave}) {
   return <Form close={close} label={entries.length>1?'保存全部运单':'保存运单'} onSave={data=>onSave(entries.map(id=>({
     carrier:data[id+'-carrier'],tracking:data[id+'-tracking'],
   })))}>
-    <Info>一张运单对应一个包裹。可一次登记多张，也可在供应商采购单里继续追加。仓库拆包时清点商品和件数。</Info>
+    <Info>保存后自动追踪每张运单。拆包发货可一次登记多张，也可后续追加。仓库拆包时清点商品和件数。</Info>
     {entries.map((id,index)=><div key={id} role="group" aria-label={'运单 '+(index+1)}>
       {entries.length>1&&<div className="section-line"><strong>运单 {index+1}</strong><Button quiet className="small" aria-label={'移除运单 '+(index+1)} onClick={()=>setEntries(prev=>prev.filter(entry=>entry!==id))}>移除</Button></div>}
       <WaybillFields prefix={id+'-'}/>
@@ -158,43 +158,44 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
       content=<><Body>
         <Panel className="detail-card"><PanelTitle aside={<Chip>{purchaseState(po)}</Chip>}>采购记录</PanelTitle>
           <Details items={ [['供应商订单号',po.external],['供应商',po.supplier],['采购员',po.owner],
-            ['预计到货',po.due],['采购总价',po.cost==null?'—':new Intl.NumberFormat('zh-CN',{style:'currency',currency:po.currency||'CNY'}).format(po.cost)],['供应商确认',po.confirmedAt||'待登记'],['采购数量',qty(po.rows)+' 件'],['已登记运单',po.parcels.length+' 张']] }/>
+            ['采购总价',po.cost==null?'—':new Intl.NumberFormat('zh-CN',{style:'currency',currency:po.currency||'CNY'}).format(po.cost)],['采购数量',qty(po.rows)+' 件'],['已登记运单',po.parcels.length+' 张'],['物流预计到货',expectedInboundArrival(po)]] }/>
         </Panel>
         <Panel><PanelTitle>关联订单商品</PanelTitle><ItemLinks rows={po.rows} lines={lineMap} open={open} quantityLabel="采购件数" openProcurement={lineId=>go('proc-pool',lineId,'purchase-item')}/></Panel>
         <Panel className="detail-card"><PanelTitle>来货运单</PanelTitle>
           {po.parcels.length?<InboundParcels parcels={po.parcels} open={open}/>:<p className="muted">待采购员手工登记。</p>}
         </Panel>
       </Body><Footer>
-        <Button onClick={()=>open({kind:'confirm-po',id})}>登记交期确认</Button>
-        <Button primary onClick={()=>open({kind:'waybill',id})}>{po.parcels.length?'追加来货运单':'登记来货运单'}</Button>
+        <Button className="auto" primary onClick={()=>open({kind:'waybill',id})}>{po.parcels.length?'追加来货运单':'登记来货运单'}</Button>
       </Footer></>;
       break;
     }
-    case 'confirm-po':
-      subtitle=po.supplier+' · '+po.external;
-      content=form('保存供应商确认',data=>finish(kind,{...data,id},'已更新供应商交期',{kind:'purchase',id}),<>
-        <Field label="供应商承诺到货日期"><input name="due" type="date" required defaultValue={po.due}/></Field>
-        <Field label="交期备注"><textarea name="note" rows="3" placeholder="例如加急、延期原因或沟通结果"/></Field></>);
-      break;
     case 'waybill': {
       subtitle=po.supplier+' · '+po.external;
-      content=<InboundWaybillForm close={onBack||close} onSave={waybills=>finish(kind,{id,waybills},'已登记 '+waybills.length+' 张来货运单',{kind:'purchase',id})}/>;
+      content=<InboundWaybillForm close={onBack||close} onSave={waybills=>finish(kind,{id,waybills},'已开始追踪 '+waybills.length+' 张来货运单',{kind:'purchase',id})}/>;
       break;
     }
-    case 'parcel':
+    case 'parcel': {
       subtitle=parcel.tracking+' · '+parcel.carrier;
+      const events=parcel.trackingEvents??[];
       content=<><Body>
         <Panel className="detail-card"><PanelTitle aside={<Chip>{parcel.status}</Chip>}>包裹信息</PanelTitle>
-          <Details items={ [['供应商订单号',<LinkButton onClick={()=>open({kind:'purchase',id:parcel.po.id})}>{parcel.po.external}</LinkButton>],['来货包裹',parcel.id],['快递公司',parcel.carrier],['运单号',parcel.tracking],['供应商',parcel.po.supplier],['最近更新',parcel.at],['仓库实收',parcel.checkedAt],['经办人',parcel.owner||parcel.po.owner]] }/>
+          <Details items={ [['供应商订单号',<LinkButton onClick={()=>open({kind:'purchase',id:parcel.po.id})}>{parcel.po.external}</LinkButton>],['来货包裹',parcel.id],['快递公司',parcel.carrier],['运单号',parcel.tracking],['供应商',parcel.po.supplier],['物流预计到货',parcel.carrierEta],['仓库实收',parcel.checkedAt],['经办人',parcel.owner||parcel.po.owner]] }/>
         </Panel>
-        <Panel className="detail-card"><PanelTitle>物流节点</PanelTitle><div className="timeline"><i/><div><strong>{parcel.status==='已实收'?'仓库实收':parcel.status==='待实收'?'已到仓 · 待实收':'运单已登记'}</strong><Muted>{parcel.checkedAt||parcel.at}</Muted><p>{parcel.status==='已实收'?'已记录实收、质检及对应库位。':parcel.notes}</p></div></div></Panel>
+        <Panel className="detail-card"><PanelTitle aside={<Tag>演示轨迹</Tag>}>物流轨迹</PanelTitle>
+          {events.length?<ol className="tracking-events">{[...events].reverse().map(event=>
+            <li className="timeline" key={event.label}><i/><div><strong>{event.label}</strong><Muted>{event.at}</Muted><p>{event.detail}</p></div></li>
+          )}</ol>:<p className="muted">{parcel.trackingStartedAt||parcelInTransit(parcel)
+            ? '运单已登记，正在等待首条物流轨迹。'
+            : '该包裹暂无物流轨迹记录。'}</p>}
+        </Panel>
         {parcel.rows.length?<Panel><PanelTitle>包裹商品</PanelTitle><ItemLinks rows={parcel.rows} lines={lineMap} open={open} extra/></Panel>:
           <Panel className="detail-card"><PanelTitle>包裹商品</PanelTitle><p className="muted">仓库实收时确认本包商品及件数。</p></Panel>}
       </Body><Footer><Button onClick={()=>goTo('inbound',parcel.po.external)}>查看供应商来货</Button>
-        {parcel.status==='运输中'&&<Button primary onClick={()=>direct('sign',{id},'已登记到仓，等待仓库实收',{kind:'parcel',id})}>确认包裹已到仓</Button>}
+        {parcelInTransit(parcel)&&<Button onClick={()=>direct('sign',{id},'已登记仓库到仓，等待实收质检',{kind:'parcel',id})}>仓库确认到仓</Button>}
         {parcel.status==='待实收'&&<Button primary icon="scan" onClick={()=>open({kind:'receive',id})}>实收质检</Button>}
       </Footer></>;
       break;
+    }
     case 'receive': {
       subtitle=parcel.tracking+' · '+parcel.po.external;
       const hasManifest=parcel.rows.length>0;
