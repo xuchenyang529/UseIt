@@ -177,6 +177,7 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
     case 'parcel': {
       subtitle=parcel.tracking+' · '+parcel.carrier;
       const events=parcel.trackingEvents??[];
+      const inTransit=parcelInTransit(parcel);
       content=<><Body>
         <Panel className="detail-card"><PanelTitle aside={<Chip>{parcel.status}</Chip>}>包裹信息</PanelTitle>
           <Details items={ [['供应商订单号',<LinkButton onClick={()=>open({kind:'purchase',id:parcel.po.id})}>{parcel.po.external}</LinkButton>],['来货包裹',parcel.id],['快递公司',parcel.carrier],['运单号',parcel.tracking],['供应商',parcel.po.supplier],['物流预计到货',parcel.carrierEta],['仓库实收',parcel.checkedAt],['经办人',parcel.owner||parcel.po.owner]] }/>
@@ -184,16 +185,17 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
         <Panel className="detail-card"><PanelTitle aside={<Tag>演示轨迹</Tag>}>物流轨迹</PanelTitle>
           {events.length?<ol className="tracking-events">{[...events].reverse().map(event=>
             <li className="timeline" key={event.label}><i/><div><strong>{event.label}</strong><Muted>{event.at}</Muted><p>{event.detail}</p></div></li>
-          )}</ol>:<p className="muted">{parcel.trackingStartedAt||parcelInTransit(parcel)
+          )}</ol>:<p className="muted">{parcel.trackingStartedAt||inTransit
             ? '运单已登记，正在等待首条物流轨迹。'
             : '该包裹暂无物流轨迹记录。'}</p>}
         </Panel>
         {parcel.rows.length?<Panel><PanelTitle>包裹商品</PanelTitle><ItemLinks rows={parcel.rows} lines={lineMap} open={open} extra/></Panel>:
           <Panel className="detail-card"><PanelTitle>包裹商品</PanelTitle><p className="muted">仓库实收时确认本包商品及件数。</p></Panel>}
-      </Body><Footer><Button onClick={()=>goTo('inbound',parcel.po.external)}>查看供应商来货</Button>
-        {parcelInTransit(parcel)&&<Button onClick={()=>direct('sign',{id},'已登记仓库到仓，等待实收质检',{kind:'parcel',id})}>仓库确认到仓</Button>}
-        {parcel.status==='待实收'&&<Button primary icon="scan" onClick={()=>open({kind:'receive',id})}>实收质检</Button>}
-      </Footer></>;
+      </Body>{(inTransit||parcel.status==='待实收')&&<Footer>
+        {inTransit
+          ? <Button className="auto" onClick={()=>direct('sign',{id},'已登记仓库到仓，等待实收质检',{kind:'parcel',id})}>仓库确认到仓</Button>
+          : <Button className="auto" primary icon="scan" onClick={()=>open({kind:'receive',id})}>实收质检</Button>}
+      </Footer>}</>;
       break;
     }
     case 'receive': {
