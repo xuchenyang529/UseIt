@@ -149,7 +149,7 @@ export function Overlay({layer,state,open,go,close,onBack,commit,notify,reset}) 
       const allowed=suppliers.filter(v=>items.every(i=>v.categories.includes(i.category)));
       const valid=new Set(items.map(i=>i.category)).size===1&&allowed.length>0;
       const suggested=items[0]?.sends.at(-1)?.supplier;
-      content=form('确认登记采购',data=>finish('purchase',{...data,ids:layer.ids},'采购已登记，供应商来货台已更新'),
+      content=form('确认登记采购',data=>finish('purchase',{...data,ids:layer.ids},'采购已登记，收货台已更新'),
         <><Manifest items={items}/>{valid?<PurchaseFields allowed={allowed} defaultSupplier={allowed.some(v=>v.name===suggested)?suggested:undefined}/>:<Info tone="warning" icon="alert">每批对应一个制品类别和一家供应商，请缩小所选范围后重试。</Info>}<Info>登记后自动关联客户订单商品。供应商发货后，由采购员手工补录快递单号。</Info></>,!valid);
       break;
     }

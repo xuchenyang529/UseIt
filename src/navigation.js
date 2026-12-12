@@ -2,7 +2,7 @@ export const navigation = [
   {id:'overview', title:'业务全景',icon:'overview', pages:[['overview','履约概览'],['sources','订单来源']]},
   {id:'orders', title:'订单管理',icon:'orders', pages:[['orders','订单列表'],['order-changes','审核与改单'],['order-exceptions','订单异常']]},
   {id:'procurement',title:'采购台',icon:'clipboard',pages:[['proc-pool','采购明细'],['suppliers','供应商档案']]},
-  {id:'shipping',title:'收发货台',icon:'truck',pages:[['inbound','供应商来货'],['outbound','用户发货'],['in-issues','来货异常']]},
+  {id:'shipping',title:'收发货台',icon:'truck',pages:[['inbound','收货台'],['outbound','发货台'],['in-issues','来货异常']]},
   {id:'inventory',title:'库存与仓储',icon:'warehouse',pages:[['stock','库存总览'],['locations','库位与齐套'],['ledger','库存流水与盘点']]},
   {id:'after',title:'售后管理',icon:'return',pages:[['after','售后工单']]},
   {id:'systems',title:'系统协同',icon:'settings',pages:[['systems','操作日志'],['rules','状态与联动规则']]},

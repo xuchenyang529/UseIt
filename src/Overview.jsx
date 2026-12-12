@@ -59,8 +59,8 @@ export function System({state,go,rules}) {
     ].map(([event,state,next])=><tr key={event}><td><strong>{event}</strong></td><td>{state}</td><td>{next}</td></tr>)}</Table></Panel>
     <Panel className="overview-panel"><PanelTitle icon="warehouse">数量口径与异常归属</PanelTitle><Table columns={['场景','处理规则','工作入口']}>{[
       ['占用和可用','合格现有 = 订单占用 + 可用现货。定制件到仓后固定占用给原订单。Shop 标准 SKU 可共享，按单占用。','库存总览'],
-      ['待到货','按采购数量跟进，仓库清点后确认运单内的商品与件数。','供应商来货'],
-      ['分包与合单','同类商品可合并采购，同一采购单可分包来货。正常发货按客户订单整单打包。','采购明细、用户发货'],
+      ['待到货','按采购数量跟进，仓库清点后确认运单内的商品与件数。','收货台'],
+      ['分包与合单','同类商品可合并采购，同一采购单可分包来货。正常发货按客户订单整单打包。','采购明细、发货台'],
       ['账实差异','标准 SKU 按实盘差异调整可用现货。订单专用件按批次和货位追溯，盘亏按异常审批。','库存流水与盘点'],
       ['错发、漏发、退换','经办人记录工单与处理结果。正式业务由财务确认退款、仓管验退与返库。','售后工单'],
     ].map(([scenario,rule,owner])=><tr key={scenario}><td><strong>{scenario}</strong></td><td>{rule}</td><td>{owner}</td></tr>)}</Table></Panel>

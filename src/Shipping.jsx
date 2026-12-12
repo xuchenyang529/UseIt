@@ -92,7 +92,7 @@ export function Inbound({state,open,notify,routeQuery,routeSource}) {
         <Field label="供应商"><Select placeholder="全部供应商" options={suppliers.map(s=>s.name)} value={draft.supplier} onChange={e=>set('supplier',e.target.value)}/></Field>
         <Field label="收货状态"><Select placeholder="全部状态" options={statuses} value={draft.status} onChange={e=>set('status',e.target.value)}/></Field>
       </FilterForm>
-      <Table width={820+90*extraColumns.length} columns={columns} label="供应商来货列表">
+      <Table width={820+90*extraColumns.length} columns={columns} label="收货台列表">
         {list.map(po=>{
           const openRow=expanded.includes(po.id), targets=[...new Set(po.rows.map(r=>lines.get(r.line)?.order.id))];
           const good=qty(po.parcels.filter(p=>p.status==='已实收').flatMap(p=>p.rows),'good');
@@ -125,7 +125,7 @@ export function Outbound({state,open,routeQuery,go}) {
   return <Panel>
     <Tabs value={tab} onChange={setTab} items={filters.map(key=>[key,filtered.filter(r=>key==='全部'||viewStatus(r)===key).length])}/>
     <div className="compact-filters"><Field label="订单 / 用户运单"><input placeholder="输入客户订单号、商品或运单号" value={query} onChange={e=>setQuery(e.target.value)}/></Field></div>
-    <Table width={900} columns={['客户订单号','收件人','合格齐套','订单库位','发货状态','用户运单','操作']} label="用户发货列表">
+    <Table width={900} columns={['客户订单号','收件人','合格齐套','订单库位','发货状态','用户运单','操作']} label="发货台列表">
       {list.map(row=>{
         const {order,out}=row, good=qty(order.items,'received'), total=qty(order.items);
         const status=viewStatus(row);
