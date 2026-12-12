@@ -3,13 +3,19 @@ import { getParcels,lineState,nextStep,orderState,parcelRelatesToLines,qty } fro
 import { Button,CellDate,Chip,Details,Field,FilterForm,Icon,LinkButton,Metrics,Muted,Panel,PanelTitle,Select,Table,match,money } from './ui.jsx';
 
 const empty={query:'',product:'',source:'',status:'',supplier:'',tracking:''};
-const orderColumns=['订单 / 客户','收件人','商品','创建时间','操作'];
+const orderColumns=['订单 / 客户','收件人','商品','已采购','已到货','创建时间','操作'];
 export function Orders({state,go,open,notify,routeQuery,routeSource}) {
   const initial={...empty,query:routeQuery,source:routeSource};
   const [draft,setDraft]=useState(initial),[filters,setFilters]=useState(initial),[expanded,setExpanded]=useState([]);
   const set=(key,value)=>setDraft(prev=>({...prev,[key]:value}));
   const hasStatus=(o,status)=>orderState(state,o)===status;
   const parcels=getParcels(state);
+  const purchasedByLine=new Map();
+  for (const purchase of state.purchases) {
+    for (const row of purchase.rows) {
+      purchasedByLine.set(row.line,(purchasedByLine.get(row.line)??0)+row.qty);
+    }
+  }
   const orderQueries=filters.query.split('、').map(query=>query.trim()).filter(Boolean);
   const filtered=state.orders.filter(o=>{
     const linked=state.purchases.filter(po=>po.rows.some(r=>o.items.some(i=>i.id===r.line)));
@@ -44,9 +50,13 @@ export function Orders({state,go,open,notify,routeQuery,routeSource}) {
         <Field label="供应商 / 供应商订单号"><input type="search" placeholder="输入商家名称或供应商订单号" value={draft.supplier} onChange={e=>set('supplier',e.target.value)}/></Field>
         <Field label="快递单号"><input type="search" placeholder="来货或发给用户的运单号" value={draft.tracking} onChange={e=>set('tracking',e.target.value)}/></Field>
       </FilterForm>
-      <Table width={640} columns={orderColumns} label="客户订单列表">
+      <Table width={770} columns={orderColumns} label="客户订单列表">
         {filtered.map(order=>{
           const status=orderState(state,order),openRow=expanded.includes(order.id),complete=order.items.filter(i=>i.received===i.qty).length;
+          const totalQty=qty(order.items);
+          const purchased=order.items.reduce((total,item)=>total+Math.min(item.qty,purchasedByLine.get(item.id)??0),0);
+          const arrived=order.items.filter(item=>!item.sku).reduce((total,item)=>
+            total+Math.min(item.qty,(item.received??0)+(item.rejected??0)),0);
           return <Fragment key={order.id}><tr className={openRow?'expanded-row':''}>
             <td><div className="order-id-cell"><button type="button" className="row-toggle" aria-label={(openRow?'收起':'展开')+' '+order.id} aria-expanded={openRow} onClick={()=>setExpanded(prev=>openRow?prev.filter(id=>id!==order.id):[...prev,order.id])}><Icon name={openRow?'down':'right'} size={16}/></button>
               <div><LinkButton onClick={()=>open({kind:'order',id:order.id})}>{order.id}</LinkButton><Muted>{order.buyer} · {money(order.price)}</Muted>
@@ -56,9 +66,11 @@ export function Orders({state,go,open,notify,routeQuery,routeSource}) {
               </div>
             </div></td>
             <td><span>{order.recipient}</span><Muted>{order.address}<br/>{order.region} · {order.phone}</Muted></td>
-            <td><strong className="product-list">{order.items.map(i=>i.name+' × '+i.qty).join('；')}</strong><Muted>{order.items.length} 款 · {qty(order.items)} 件</Muted></td>
+            <td><strong className="product-list">{order.items.map(i=>i.name+' × '+i.qty).join('；')}</strong><Muted>{order.items.length} 款 · {totalQty} 件</Muted></td>
+            <td><strong>{purchased}/{totalQty}</strong></td>
+            <td><strong>{arrived}/{totalQty}</strong></td>
             <td><CellDate value={order.date}/></td>
-            <td><Button className="small" onClick={()=>action(order)}>{nextStep(state,order)[0]}</Button></td>
+            <td><Button className="small" onClick={()=>action(order)}>操作</Button></td>
           </tr>{openRow&&<tr><td colSpan={orderColumns.length} className="nested-cell"><div className="nested-content">
             <PanelTitle aside={<Button className="small" icon="arrow" onClick={()=>open({kind:'order',id:order.id})}>查看订单详情</Button>}>商品履约明细</PanelTitle>
             <div className="inline-grid">{order.items.map(i=><div key={i.id} className="inline-card">
